@@ -1,59 +1,106 @@
-Smart Healthcare Monitoring (ESP32, FreeRTOS, MQTT)
+# Smart Healthcare Monitoring System
 
-A remote healthcare monitoring system implemented using an ESP32. As part of this project, no actual ESP32 was used and instead all of it was simulated on Wokwi. Real-world data was also simulated.
+This is my internship project for Elevance Skills (Embedded Systems). It is an ESP32 patient monitoring system that I built and tested in the Wokwi simulator. I did not use a real ESP32, and all the patient and room readings are simulated.
 
-[https://wokwi.com/projects/480943212103624705]
+Wokwi project: https://wokwi.com/projects/480943212103624705
 
-Functionality
-An ESP32 executes multiple FreeRTOS tasks. Simulated patient and environment data is collected, displayed on an OLED, published via MQTT and remote control is received on a phone dashboard.
+## What I built
+The ESP32 runs several FreeRTOS tasks at the same time. They create fake patient and room readings, show them on an OLED screen, send them over MQTT, and take commands from a dashboard on my phone.
 
-Task Developed
-1. Multisensor with FreeRTOS Tasks. Tasks include medical, blood pressure (no ECG), environment, MQTT, alarm and OLED. Data is controlled using a queue, binary semaphore, mutex and 20s watchdog timer.
-2. Role-specific phone dashboards. Medical section contains medical data (heartrate, SpO2, temperature and BP) and Facility section has environmental information (temperature, oxygen, and AQI). Safe data value ranges are indicated by gauges. An alerts section and 1 minute summary (average, minimum and maximum values) exist too.
-3. Medication dosing. A phone dashboard has a 0-100mg/hr slider. Normal, warning and critical thresholds are shown. There is a maximum allowable rate of increase. If a dose above 80 is requested then a Confirm button must be pressed. When this occurs a red light and buzzer activate. Again, this is for educational purposes only and not a medical product.
-4. Bed height. A servo is used to raise/lower a bed in small increments (range 0-90 degrees). There are 3 pre-set positions – Sleep, Breathing and Emergency. Auto mode changes the bed height according to simulated heartrate and SpO2 values.
-5. Sensor sampling. Sampling frequency can be changed between 5-60 seconds using a slider. Auto mode automatically samples every 5 seconds for abnormal medical data and every 30 seconds for normal data. Commands are processed in a queue.
-6. Disconnection. ONLINE, DEGRADED and OFFLINE statuses are recognised. When disconnected, the OLED screen displays LOGGING OFFLINE. Different buzzer sequences are used depending on the cause of disconnection. Data is stored in a 60-sample backlog. This is auto-transmitted once reconnection is achieved. Disconnection attempts occur after intervals of 5, 10, 20, 40 and 60 seconds.
+Task 1 - Several sensors with FreeRTOS
+- Separate tasks for vitals, blood pressure, the room, MQTT, alerts and the display
+- A queue passes readings between tasks, a semaphore wakes the alert task, and a mutex protects the shared values
+- A 20 second watchdog restarts the ESP32 if a task hangs
+- I used blood pressure as the extra health reading. There is no ECG.
 
-Hardware (All hardware simulated)
-ESP32 DevKit C V4, OLED (SSD1306), servo, buzzer, 2 x 220ohm resistors and 2 x red LEDs. Push buttons are also included.
+Task 2 - Two dashboards
+- Medical: heart rate, SpO2, body temperature and blood pressure
+- Facility: room temperature, oxygen and air quality (AQI)
+- Each one has its own MQTT topic, and gauges show safe ranges
+- Warnings go to a separate alerts topic, and every minute it sends an average, minimum and maximum
 
-Hardware Pin
-Vitals alarm LED GPIO 2
-Dosage alarm LED GPIO 4
-Buzzer GPIO 5
-Servo control GPIO 18
-OLED SDA GPIO 21
-OLED SCL GPIO 22
-Wi-Fi disconnection button GPIO 25
-MQTT disconnection button GPIO 26
+Task 3 - Medication dose
+- A slider sets the dose from 0 to 100 mg/hr and the OLED shows it
+- The dose can only go up by a small step each second
+- Above 80 it waits for a Confirm button, then the red LED blinks and the buzzer sounds
+- This is only a classroom simulation. It is not a medical device.
 
-MQTT Topics (Published to and subscribed from a public HiveMQ broker. Topics all begin with ‘aashi001/hms/’)
-Topics published by the ESP32: medical, facility, alerts, summary/medical, summary/facility, dosage/status, bed/status, rate/status, system/status, backlog
+Task 4 - Bed angle
+- A servo moves the bed from 0 to 90 degrees in small steps so it never jumps
+- Presets are Sleep (10), Breathing (45) and Emergency (90)
+- In auto mode the bed follows the simulated SpO2 and heart rate
 
-Topics the ESP32 subscribes to: dosage/set, dosage/confirm, bed/set, bed/mode, bed/auto, rate/set, rate/auto
+Task 5 - Sampling rate
+- A slider sets how often the sensors read, from 5 to 60 seconds
+- In auto mode it reads every 5 seconds when vitals look abnormal and every 30 seconds when they look normal
+- The commands go through a queue
 
-As the broker is public and does not require authentication, only simulated data is published. No passwords or keys are implemented in this project.
-Implementation
+Task 6 - Offline detection
+- The ESP32 checks Wi-Fi, the MQTT broker and free memory, and reports ONLINE, DEGRADED or OFFLINE
+- When it is offline, the OLED shows LOGGING OFFLINE and the buzzer beeps differently for a Wi-Fi problem and an MQTT problem
+- While offline it saves up to 60 readings, and when the connection is back it sends them
+- It retries after 5, 10, 20, 40 and then 60 seconds
 
-1. Access the Wokwi project link above and hit Play. Alternatively, generate a fresh ESP32 project and import the files: Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino.
+## Parts and pins (all simulated)
+ESP32 DevKit C V4, SSD1306 OLED, servo, buzzer, two red LEDs with 220 ohm resistors, two push buttons.
+- Vitals alert LED: GPIO 2
+- Dose alarm LED: GPIO 4
+- Buzzer: GPIO 5
+- Servo: GPIO 18
+- OLED: SDA 21, SCL 22
+- Wi-Fi failure button: GPIO 25
+- MQTT failure button: GPIO 26
+
+## MQTT topics
+I used the public HiveMQ broker. Every topic starts with aashi001/hms/
+
+The ESP32 publishes: medical, facility, alerts, summary/medical, summary/facility, dosage/status, bed/status, rate/status, system/status, backlog
+
+The ESP32 listens to: dosage/set, dosage/confirm, bed/set, bed/mode, bed/auto, rate/set, rate/auto
+
+The broker is public with no login, so I only send simulated data. There are no passwords or keys in this project.
+
+## How to run it
+1. Open the Wokwi link above and press Play. Or make a new ESP32 project and copy in Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino.
 2. Libraries: Adafruit SSD1306, Adafruit GFX, PubSubClient and ESP32Servo.
-3. Phone dashboard: IoT MQTT Panel app. A public HiveMQ broker is used for connectivity. Gauges and text are shown on the relevant topics. Controls (sliders, switches and buttons) are also present to input commands.
-4. To test disconnection functionality, either press the red (for Wi-Fi) or green (for MQTT) button in the Wokwi simulation or enter ‘w’ or ‘m’ into the Serial Monitor.
+3. For the dashboard I used the IoT MQTT Panel app on my phone, connected to a public HiveMQ broker, with gauges, text boxes, sliders, switches and buttons for the topics above.
+4. To test offline mode, click the red button (Wi-Fi) or the green button (MQTT) in the simulation, or type w or m in the Serial Monitor and press Enter.
 
-Folder layout
-SRC/ Final sketch
-Wokwi/ diagram.json and libraries.txt
-Screenshots/ Screenshots of the Wokwi simulation and phone dashboard.
-Project constraints
+## Problems I ran into
+- The ESP32 DevKit V1 was not in my Wokwi parts list, so I used the DevKit C V4. The pin labels are different, and my first LED did not blink until I used the right GPIO 2.
+- The Wi-Fi in Wokwi sometimes takes a long time to connect, and sometimes it stalls.
+- The HiveMQ web client kept timing out on my network, so I used the phone app instead.
 
-All aspects are simulated. Random but medically appropriate data is generated for sensors.
-Medication dosing is purely for educational use and is not a medical instrument.
-The backlog is stored in RAM and so is erased upon restarting. It contains 60 samples (approximately 5 minutes of 5 second data).
-Wi-Fi and MQTT disconnections in the demonstration are mimicked by pressing buttons.
-Furthermore, the MQTT broker is public and does not need authentication.
+## Screenshots
+There are more in the Screenshots folder.
 
-Future development
-Implement flash (SPIFFS) storage for the backlog to ensure it is retained on restart. Incorporate a genuine ECG or pulse sensor. Include TLS and authentication. Transition dashboards to a cloud service.
+![Task 1 OLED](Screenshots/Task01_step5_oled.jpeg)
+![Task 1 MQTT published](Screenshots/Task01_step8_published.jpeg)
+![Medical dashboard](Screenshots/Task_02_Medical_Dashboard1.jpeg)
+![Facility and alert dashboard](Screenshots/Task_02_Facility%20and%20Alert%20Dashboard.jpeg)
+![Summary output](Screenshots/Task_02_Summary_Output.jpeg)
+![Dose warning](Screenshots/Task_03_Warning_OLED.jpeg)
+![Dose critical](Screenshots/Task_03_Critical_Alert.jpeg)
+![Bed at 45](Screenshots/Task_04_Bed_45_Breathing.jpeg)
+![Bed at 90](Screenshots/Task_04_Bed_90_Emergency.jpeg)
+![Sampling 20 s](Screenshots/Task_05_Manual_20s.jpeg)
+![Logging offline](Screenshots/Task_06_Logging_Offline.jpeg)
+![MQTT failure](Screenshots/Task_06_MQTT_Failure.jpeg)
+![Backlog in the app](Screenshots/Task_06_Backlog_App.jpeg)
 
-Aashi Manker (B.Tech ECE, Medi-Caps University)
+## Folders
+- SRC: the final code
+- Wokwi: diagram.json and libraries.txt
+- Screenshots: pictures of the simulation and the phone dashboard
+
+## Limits
+- All readings are random numbers, not real measurements
+- The dose feature is for learning only
+- The saved readings are kept in RAM, so a restart deletes them. They hold about 5 minutes of data.
+- The Wi-Fi and MQTT failures in my demo are created with buttons
+- The MQTT broker is public and has no authentication
+
+## What I would do next
+Save the readings in flash memory so they survive a restart, add a real pulse or ECG sensor, add TLS and login for MQTT, and use a hosted dashboard.
+
+Aashi Manker, B.Tech ECE, Medi-Caps University
