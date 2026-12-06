@@ -3,8 +3,8 @@ Smart Healthcare Monitoring (ESP32, FreeRTOS, MQTT)
 A remote healthcare monitoring system implemented using an ESP32. As part of this project, no actual ESP32 was used and instead all of it was simulated on Wokwi. Real-world data was also simulated.
 
 [https://wokwi.com/projects/480943212103624705]
-Functionality
 
+Functionality
 An ESP32 executes multiple FreeRTOS tasks. Simulated patient and environment data is collected, displayed on an OLED, published via MQTT and remote control is received on a phone dashboard.
 
 Task Developed
