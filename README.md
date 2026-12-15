@@ -1,78 +1,78 @@
 # Smart Healthcare Monitoring System
 
-This is my internship project for Elevance Skills (Embedded Systems). It is an ESP32 patient monitoring system that I built and tested in the Wokwi simulator. I did not use a real ESP32, and all the patient and room readings are simulated.
+As part of my internship at Elevance Skills (Embedded Systems), I developed and simulated an ESP32 patient monitoring system using the Wokwi simulator. There are no actual patients or rooms being monitored.
 
 Wokwi project: https://wokwi.com/projects/480943212103624705
 
 ## What I built
-The ESP32 runs several FreeRTOS tasks at the same time. They create fake patient and room readings, show them on an OLED screen, send them over MQTT, and take commands from a dashboard on my phone.
+The ESP32 runs several FreeRTOS tasks to generate fake patient and room parameters to display on an OLED display. These readings are then transmitted over MQTT to a mobile dashboard.
 
-Task 1 - Several sensors with FreeRTOS
-- Separate tasks for vitals, blood pressure, the room, MQTT, alerts and the display
-- A queue passes readings between tasks, a semaphore wakes the alert task, and a mutex protects the shared values
-- A 20 second watchdog restarts the ESP32 if a task hangs
-- I used blood pressure as the extra health reading. There is no ECG.
+Task 1 - Multiple FreeRTOS tasks
+- Separate tasks run vitals, blood pressure, the room, MQTT, alarms, and display.
+- Data are transferred via a queue, an alert is activated by a semaphore, and critical areas are guarded by a mutex.
+- To detect frozen tasks, a 20 second watchdog is implemented on the ESP32.
+- No actual ECG sensor is used; blood pressure was measured to simulate vital sign monitoring.
 
-Task 2 - Two dashboards
-- Medical: heart rate, SpO2, body temperature and blood pressure
-- Facility: room temperature, oxygen and air quality (AQI)
-- Each one has its own MQTT topic, and gauges show safe ranges
-- Warnings go to a separate alerts topic, and every minute it sends an average, minimum and maximum
+Task 2 - Multiple Dashboards
+- Medical Dashboard displaying vital signs.
+- Facility Dashboard showing environmental variables of the room.
+- Appropriate MQTT topics correspond to each dashboard with alarm gauges.
+- Warnings are sent on a separate MQTT topic and the average, minimum and maximum of the last minute readings are periodically sent.
 
-Task 3 - Medication dose
-- A slider sets the dose from 0 to 100 mg/hr and the OLED shows it
-- The dose can only go up by a small step each second
-- Above 80 it waits for a Confirm button, then the red LED blinks and the buzzer sounds
-- This is only a classroom simulation. It is not a medical device.
+Task 3 - Dose of Medication
+- OLED displays medicine dose between 0 to 100 mg/hr.
+- The user can adjust medicine dose. Every step increases the dose by a small amount each second.
+- Once dose is set to 80, the ESP32 waits for the user to confirm via button press. The ESP32 starts blinking a red LED and ringing the buzzer.
+- This is a demonstration of how a patient care unit operates; please do not build this circuit.
 
-Task 4 - Bed angle
-- A servo moves the bed from 0 to 90 degrees in small steps so it never jumps
-- Presets are Sleep (10), Breathing (45) and Emergency (90)
-- In auto mode the bed follows the simulated SpO2 and heart rate
+Task 4 - Bed Angle
+- The servo can slowly move the bed angle from 0 to 90 degrees.
+- Default angles are 10, 45, and 90 degrees for sleep, breathing, and emergency, respectively.
+- In auto mode, the angle of the bed varies according to the simulated values of SpO2 and heart rate.
 
 Task 5 - Sampling rate
-- A slider sets how often the sensors read, from 5 to 60 seconds
-- In auto mode it reads every 5 seconds when vitals look abnormal and every 30 seconds when they look normal
-- The commands go through a queue
+- Sensor sampling interval can be adjusted between 5 to 60 seconds with a slider.
+- In automatic mode, vital signs are read every 5 seconds if they are abnormal, and every 30 seconds if normal.
+- Sampling rate commands are stored in a queue.
 
-Task 6 - Offline detection
-- The ESP32 checks Wi-Fi, the MQTT broker and free memory, and reports ONLINE, DEGRADED or OFFLINE
-- When it is offline, the OLED shows LOGGING OFFLINE and the buzzer beeps differently for a Wi-Fi problem and an MQTT problem
-- While offline it saves up to 60 readings, and when the connection is back it sends them
-- It retries after 5, 10, 20, 40 and then 60 seconds
+Task 6 - Offline status check
+- The ESP32 is able to determine its current status based on checking the connection to the Wi-Fi network and MQTT broker as well as free RAM. Statuses are ONLINE, DEGRADED, and OFFLINE.
+- During OFFLINE status the OLED displays LOGGING OFFLINE and a different buzzer sound for Wi-Fi and MQTT failures.
+- Offline readings, up to 60, are transmitted when the ESP32 is back online.
+- Readings are retransmitted with delays of 5, 10, 20, 40 and 60 seconds.
 
-## Parts and pins (all simulated)
-ESP32 DevKit C V4, SSD1306 OLED, servo, buzzer, two red LEDs with 220 ohm resistors, two push buttons.
-- Vitals alert LED: GPIO 2
-- Dose alarm LED: GPIO 4
+## Components and connection diagram (Simulated)
+ESP32 DevKit C V4, SSD1306 OLED, servo motor, buzzer, two red LEDs with 220 ohm resistors and two push buttons.
+- LED (Vitals Alert): GPIO 2
+- LED (Dosage Alarm): GPIO 4
 - Buzzer: GPIO 5
 - Servo: GPIO 18
 - OLED: SDA 21, SCL 22
-- Wi-Fi failure button: GPIO 25
-- MQTT failure button: GPIO 26
+- Button (Wi-Fi fail): GPIO 25
+- Button (MQTT fail): GPIO 26
 
-## MQTT topics
-I used the public HiveMQ broker. Every topic starts with aashi001/hms/
+## MQTT Topics
+I utilized HiveMQ's public broker. Topics start with aashi001/hms/
 
 The ESP32 publishes: medical, facility, alerts, summary/medical, summary/facility, dosage/status, bed/status, rate/status, system/status, backlog
 
 The ESP32 listens to: dosage/set, dosage/confirm, bed/set, bed/mode, bed/auto, rate/set, rate/auto
 
-The broker is public with no login, so I only send simulated data. There are no passwords or keys in this project.
+For safety, I've restricted the message payload to simulation data as the public broker allows public access. No authentication is used in this project.
 
-## How to run it
-1. Open the Wokwi link above and press Play. Or make a new ESP32 project and copy in Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino.
-2. Libraries: Adafruit SSD1306, Adafruit GFX, PubSubClient and ESP32Servo.
-3. For the dashboard I used the IoT MQTT Panel app on my phone, connected to a public HiveMQ broker, with gauges, text boxes, sliders, switches and buttons for the topics above.
-4. To test offline mode, click the red button (Wi-Fi) or the green button (MQTT) in the simulation, or type w or m in the Serial Monitor and press Enter.
+## Instructions to Run
+1. Navigate to the Wokwi project using the link above and click 'Play'. Or download Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino and add to an ESP32 project.
+2. Ensure you have the following libraries installed: Adafruit SSD1306, Adafruit GFX, PubSubClient and ESP32Servo.
+3. On my phone, I used the app 'IoT MQTT Panel' to create widgets to display MQTT data sent through HiveMQ's public broker.
+4. To test 'offline mode', either click the red or green button on the Wokwi simulation, or enter ‘w’ or ‘m’ in the serial monitor of the Arduino IDE.
 
-## Problems I ran into
-- The ESP32 DevKit V1 was not in my Wokwi parts list, so I used the DevKit C V4. The pin labels are different, and my first LED did not blink until I used the right GPIO 2.
-- The Wi-Fi in Wokwi sometimes takes a long time to connect, and sometimes it stalls.
-- The HiveMQ web client kept timing out on my network, so I used the phone app instead.
+## Difficulties Encountered
+- The DevKit V1 is not available in Wokwi, so I had to use the DevKit C V4. This is slightly different and requires some adjustments. For example, my LED wouldn't blink at first.
+- Sometimes connection to the Wi-Fi in the Wokwi simulation takes very long and is very buggy.
+- The HiveMQ web based MQTT client repeatedly timed out on my network, so I had to use their Android app instead.
 
-## Screenshots
-There are more in the Screenshots folder.
+## Screen Captures
+Additional pictures can be found in the Screenshots folder.
 
 ![Task 1 OLED](Screenshots/Task01_step5_oled.jpeg)
 ![Task 1 MQTT published](Screenshots/Task01_step8_published.jpeg)
@@ -88,19 +88,19 @@ There are more in the Screenshots folder.
 ![MQTT failure](Screenshots/Task_06_MQTT_Failure.jpeg)
 ![Backlog in the app](Screenshots/Task_06_Backlog_App.jpeg)
 
-## Folders
-- SRC: the final code
-- Wokwi: diagram.json and libraries.txt
-- Screenshots: pictures of the simulation and the phone dashboard
+## Directory Structure
+- SRC: contains source code.
+- Wokwi: contains diagram.json and libraries.txt.
+- Screenshots: contains screen captures of simulation and app.
 
-## Limits
-- All readings are random numbers, not real measurements
-- The dose feature is for learning only
-- The saved readings are kept in RAM, so a restart deletes them. They hold about 5 minutes of data.
-- The Wi-Fi and MQTT failures in my demo are created with buttons
-- The MQTT broker is public and has no authentication
+## Constraints
+- All values read are random.
+- Dosage logic is merely a proof of concept.
+- Readings stored in RAM last for about 5 minutes until next power cycle.
+- Wi-Fi and MQTT failures in this project are simulated via buttons.
+- A public MQTT broker is used without any form of authentication.
 
-## What I would do next
-Save the readings in flash memory so they survive a restart, add a real pulse or ECG sensor, add TLS and login for MQTT, and use a hosted dashboard.
+## Enhancements to implement next
+Use internal flash to store data, add a pulse/ECG sensor, secure MQTT transmission with TLS, and host the MQTT dashboard on a private web server.
 
 Aashi Manker, B.Tech ECE, Medi-Caps University
