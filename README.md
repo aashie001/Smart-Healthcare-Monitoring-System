@@ -64,7 +64,7 @@ For safety, I've restricted the message payload to simulation data as the public
 1. Navigate to the Wokwi project using the link above and click 'Play'. Or download Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino and add to an ESP32 project.
 2. Ensure you have the following libraries installed: Adafruit SSD1306, Adafruit GFX, PubSubClient and ESP32Servo.
 3. On my phone, I used the app 'IoT MQTT Panel' to create widgets to display MQTT data sent through HiveMQ's public broker.
-4. To test 'offline mode', either click the red or green button on the Wokwi simulation, or type w or m in the Serial Monitor in Wokwi and press Enter.
+4. To test offline mode, click the red button (Wi-Fi failure) or the green button (MQTT failure) in the Wokwi simulation. Click the same button again to switch the failure off.
 
 ## Difficulties Encountered
 - The DevKit V1 is not available in Wokwi, so I had to use the DevKit C V4. This is slightly different and requires some adjustments. For example, my LED wouldn't blink at first.
