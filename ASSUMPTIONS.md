@@ -8,7 +8,7 @@
 - No login is required as the system uses the public HiveMQ broker.
 - Phone dashboard (IoT MQTT Panel) is a mobile app. It’s not provided in the Wokwi link.
 - Wi-Fi is Wokwi-GUEST, with no password.
-- Errors with the Wi-Fi or MQTT broker connection in Task 6 have been simulated using buttons on the IoT Panel or inputs into the Serial Monitor.
+- Errors with the Wi-Fi or MQTT broker connection in Task 6 have been simulated with te two push buttons on the IoT Panel or inputs into the Serial Monitor.
 - Up to 60 readings are stored on RAM within the offline buffer, this represents approximately 5 minutes of storage with sampling interval of 5 seconds. If the device is restarted, data within the buffer is lost.
 - Sensor tasks share the same sample interval (from 5 to 60 seconds). For stable vitals 30 seconds interval is used, for abnormal vitals 5 seconds interval is used, when Auto mode is enabled.
 - When dosage more than 80mg/hr is requested, confirmation is needed. Dose increases at the maximum rate of 10mg/hr per second.
