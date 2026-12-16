@@ -22,7 +22,7 @@ Task 2 - Multiple Dashboards
 Task 3 - Dose of Medication
 - OLED displays medicine dose between 0 to 100 mg/hr.
 - The user can adjust medicine dose. Every step increases the dose by a small amount each second.
-- Once dose is set to 80, the ESP32 waits for the user to confirm via button press. The ESP32 starts blinking a red LED and ringing the buzzer.
+- Once the requested dose is above 80, the ESP32 waits for the user to press Confirm. After that the dose goes   above 80, a red LED blinks and the buzzer sounds.
 - This is a demonstration of how a patient care unit operates; please do not build this circuit.
 
 Task 4 - Bed Angle
@@ -64,12 +64,12 @@ For safety, I've restricted the message payload to simulation data as the public
 1. Navigate to the Wokwi project using the link above and click 'Play'. Or download Wokwi/diagram.json, Wokwi/libraries.txt and SRC/sketch.ino and add to an ESP32 project.
 2. Ensure you have the following libraries installed: Adafruit SSD1306, Adafruit GFX, PubSubClient and ESP32Servo.
 3. On my phone, I used the app 'IoT MQTT Panel' to create widgets to display MQTT data sent through HiveMQ's public broker.
-4. To test 'offline mode', either click the red or green button on the Wokwi simulation, or enter ‘w’ or ‘m’ in the serial monitor of the Arduino IDE.
+4. To test 'offline mode', either click the red or green button on the Wokwi simulation, or type w or m in the Serial Monitor in Wokwi and press Enter.
 
 ## Difficulties Encountered
 - The DevKit V1 is not available in Wokwi, so I had to use the DevKit C V4. This is slightly different and requires some adjustments. For example, my LED wouldn't blink at first.
 - Sometimes connection to the Wi-Fi in the Wokwi simulation takes very long and is very buggy.
-- The HiveMQ web based MQTT client repeatedly timed out on my network, so I had to use their Android app instead.
+- The HiveMQ web based MQTT client repeatedly timed out on my network, so I used the IoT MQTT Panel phone app instead.
 
 ## Screen Captures
 Additional pictures can be found in the Screenshots folder.
@@ -89,9 +89,14 @@ Additional pictures can be found in the Screenshots folder.
 ![Backlog in the app](Screenshots/Task_06_Backlog_App.jpeg)
 
 ## Directory Structure
-- SRC: contains source code.
-- Wokwi: contains diagram.json and libraries.txt.
-- Screenshots: contains screen captures of simulation and app.
+
+- SRC: the final sketch
+- Wokwi: diagram.json and libraries.txt
+- Screenshots: pictures of the simulation and the phone dashboard
+- Documentation: test scenarios
+- Smart Health care Monitoring Report.pdf: the project report
+- systemArchitecture.jpg and workflow.png: the two diagrams
+- BUG_LOG.md, ASSUMPTIONS.md, SELF_ATTESTATION.md: the extra required files
 
 ## Constraints
 - All values read are random.
