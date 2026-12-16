@@ -9,7 +9,7 @@
 
 #define SIMULATE_HANG 0 // 1 = make the vitals task hang on purpose (watchdog test)
 
-// Safe limits used for alerts (demo values, not real medical limits)
+// Demo alert limits; these are not medical thresholds.
 #define HR_MAX 90
 #define SPO2_MIN 96
 #define BODYTEMP_MAX 38.0
@@ -17,7 +17,7 @@
 #define O2_MIN 19.5
 #define AQI_MAX 100
 
-// How often to send a summary: this many 5-second rounds (12 rounds = 1 minute)
+// Send a summary after 12 five-second rounds.
 #define SUMMARY_EVERY_LOOPS 12
 
 // ---- Dosage simulation (educational only, not a medical device) ----
@@ -68,35 +68,35 @@ QueueHandle_t offlineQueue;  // readings saved while there is no connection
 SemaphoreHandle_t alertSem;  // wakes the alert task
 SemaphoreHandle_t dataMutex; // protects the shared values below
 
-// One reading sent through the queue
+// Data passed from a sensor task.
 struct Reading
 {
     char source; // 'V' = vitals, 'B' = blood pressure, 'E' = environment
     float v1, v2, v3;
 };
 
-// A sampling command sent through rateQueue
+// Sampling settings received from the dashboard.
 struct RateCommand
 {
     char kind; // 'S' = set seconds, 'A' = auto mode on/off
     int value;
 };
 
-// The newest value of everything
+// Latest values from all simulated sensors.
 struct Latest
 {
     float hr, spo2, bodyTemp, sys, dia, roomTemp, aqi, o2;
 };
 Latest latest = {0, 0, 0, 0, 0, 0, 0, 0};
 
-// One saved set of values, stored while offline
+// A snapshot kept until the connection returns.
 struct Snapshot
 {
     unsigned long seconds; // seconds since the ESP32 started
     float hr, spo2, bodyTemp, sys, dia, roomTemp, aqi, o2;
 };
 
-// Running totals for one measurement, used for the summary
+// Values collected for the periodic summary.
 struct Stat
 {
     float sum = 0;
@@ -106,30 +106,30 @@ struct Stat
 };
 Stat hrStat, spo2Stat, bodyTempStat, roomTempStat, o2Stat, aqiStat;
 
-// Dosage values. Only the dose task changes currentDose.
+// Dosage settings and current simulated dose.
 volatile int targetDose = 0;          // what the doctor asked for (mg/hr)
 volatile int currentDose = 0;         // what the pump is really giving (mg/hr)
 volatile int doseLevel = 0;           // 0 = normal, 1 = warning, 2 = critical
 volatile bool confirmed = false;      // doctor pressed Confirm
 volatile bool waitingConfirm = false; // a critical dose is waiting for Confirm
 
-// Bed values. Only the bed task changes currentAngle.
+// Bed position and control mode.
 volatile int targetAngle = BED_SLEEP;  // where the bed should go (degrees)
 volatile int currentAngle = BED_SLEEP; // where the bed is now
 volatile bool bedAuto = false;         // true = the ESP32 chooses the angle
 
-// Sampling values. Only the sampling task changes these.
+// Current sampling settings.
 volatile int sampleSeconds = SAMPLE_FAST; // seconds between sensor readings
 volatile bool rateAuto = false;           // true = the ESP32 chooses the interval
 
-// Connection health. Only the MQTT task changes connState and failType.
+// Current connection status and simulated faults.
 volatile int connState = STATE_DEGRADED;
 volatile int failType = FAIL_WIFI;
 volatile bool simWifiDown = false;  // set by the Wi-Fi fault button
 volatile bool simMqttDown = false;  // set by the MQTT fault button
 volatile bool resetBackoff = false; // start the retry waits again
 
-// Adds one new value to a measurement's totals
+// Add a reading to the running statistics.
 void addSample(Stat &s, float value)
 {
     s.sum += value;
@@ -169,8 +169,7 @@ const char *failName(int fail)
     return "none";
 }
 
-// Waits for the current sampling interval. It waits in 100 ms slices and
-// re-reads sampleSeconds each time, so a new interval applies almost at once.
+// Check the interval in short steps so dashboard changes take effect quickly.
 void waitForNextSample()
 {
     int waited = 0; // counted in 100 ms steps
@@ -182,7 +181,7 @@ void waitForNextSample()
     }
 }
 
-// Buzzer helpers (the tone setup differs between ESP32 core versions)
+// Buzzer setup differs slightly between ESP32 core versions.
 void buzzerSetup()
 {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -205,7 +204,7 @@ void buzzerTone(int hz)
 void buzzerOn() { buzzerTone(2000); }
 void buzzerOff() { buzzerTone(0); }
 
-// Fake heart rate, oxygen in blood and body temperature, once per sampling interval
+// Generate simulated heart rate, SpO2 and body temperature readings.
 void vitalsTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -229,7 +228,7 @@ void vitalsTask(void *pv)
     }
 }
 
-// Fake blood pressure, once per sampling interval
+// Generate a simulated blood pressure reading.
 void bpTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -241,7 +240,7 @@ void bpTask(void *pv)
     }
 }
 
-// Fake room temperature, air quality and oxygen in the room, once per sampling interval
+// Generate simulated room temperature, air quality and room oxygen readings.
 void envTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -255,8 +254,7 @@ void envTask(void *pv)
     }
 }
 
-// Handles sampling commands from the dashboard. In auto mode it picks the
-// interval from the vitals: fast when something is abnormal, slow when stable.
+// Apply dashboard sampling settings. Auto mode adjusts the interval based on vitals.
 void samplingTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -265,7 +263,7 @@ void samplingTask(void *pv)
 
     for (;;)
     {
-        // Read every command waiting in the queue
+        // Apply any waiting dashboard commands.
         while (xQueueReceive(rateQueue, &cmd, 0) == pdTRUE)
         {
             if (cmd.kind == 'S')
@@ -281,7 +279,7 @@ void samplingTask(void *pv)
             }
         }
 
-        // Auto mode: check the newest vitals about once a second
+        // In auto mode, check the latest vitals regularly.
         if (rateAuto)
         {
             timer++;
@@ -314,7 +312,7 @@ void samplingTask(void *pv)
     }
 }
 
-// Sleeps until woken, then blinks the LED
+// Blink the alert LED when the alert task is triggered.
 void alertTask(void *pv)
 {
     pinMode(2, OUTPUT);
@@ -333,8 +331,8 @@ void alertTask(void *pv)
     }
 }
 
-// Moves the real dose toward the requested dose safely and runs the alarm.
-// Runs every 100 ms: the dose moves once a second, the LED blinks every 100 ms.
+// Gradually update the simulated dose and control its warning indicators.
+// The dose changes once per second; the alarm is checked every 100 ms.
 void doseTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -353,7 +351,7 @@ void doseTask(void *pv)
             int want = targetDose;
             waitingConfirm = false;
 
-            // Above the critical limit the dose stays capped until Confirm is pressed
+            // Hold the dose at the critical limit until it is confirmed.
             if (want > DOSE_CRITICAL && !confirmed)
             {
                 want = DOSE_CRITICAL;
@@ -403,8 +401,8 @@ void doseTask(void *pv)
     }
 }
 
-// Moves the bed toward the target a few degrees at a time, so it never jumps.
-// In auto mode it picks the target from the simulated patient condition.
+// Move the servo gradually toward the selected bed angle.
+// Auto mode selects an angle using the simulated readings.
 void bedTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -416,7 +414,7 @@ void bedTask(void *pv)
 
     for (;;)
     {
-        // Auto mode: look at the vitals about every 2 seconds
+        // Check the readings about every two seconds in auto mode.
         if (bedAuto)
         {
             autoTimer++;
@@ -441,7 +439,7 @@ void bedTask(void *pv)
             }
         }
 
-        // Normal moves are 1 degree per step. Going to the emergency angle is faster.
+        // Move one degree at a time, or faster for the emergency position.
         int step = (targetAngle == BED_EMERGENCY) ? 3 : 1;
         int before = currentAngle;
 
@@ -461,8 +459,8 @@ void bedTask(void *pv)
     }
 }
 
-// Two push buttons that simulate failures, because Wokwi cannot cut Wi-Fi on demand.
-// Each press switches the failure on or off.
+// Use buttons to simulate Wi-Fi and MQTT failures in Wokwi.
+// Press again to clear the simulated failure.
 void faultButtonsTask(void *pv)
 {
     pinMode(WIFI_FAULT_PIN, INPUT_PULLUP);
@@ -496,9 +494,9 @@ void faultButtonsTask(void *pv)
     }
 }
 
-// Warns with the buzzer while OFFLINE. The pattern shows the failure type:
-// Wi-Fi lost = two short low beeps, broker lost = one long higher beep.
-// The dose alarm keeps priority, so this stays quiet while the dose is critical.
+// Sound an alert while offline. The beep pattern identifies the failure:
+// Wi-Fi uses two short beeps; an MQTT failure uses one longer beep.
+// The dosage alarm takes priority over this warning.
 void offlineAlertTask(void *pv)
 {
     for (;;)
@@ -521,7 +519,7 @@ void offlineAlertTask(void *pv)
                 vTaskDelay(700 / portTICK_PERIOD_MS);
                 buzzerOff();
             }
-            // Wait about 8 seconds before the next warning, but stop early if the state changes
+            // Wait before repeating the warning, unless the connection state changes.
             for (int i = 0; i < 80 && connState == STATE_OFFLINE; i++)
             {
                 vTaskDelay(100 / portTICK_PERIOD_MS);
@@ -534,7 +532,7 @@ void offlineAlertTask(void *pv)
     }
 }
 
-// Writes a text list of everything outside its limit. Returns true if anything is.
+// Build a list of readings that are outside the demo limits.
 bool buildAlerts(const Latest &d, char *out, size_t n)
 {
     out[0] = 0;
@@ -553,12 +551,12 @@ bool buildAlerts(const Latest &d, char *out, size_t n)
     return out[0] != 0;
 }
 
-// Sends average, lowest and highest values, then starts counting again
+// Publish the collected averages and ranges, then reset the totals.
 void publishSummary()
 {
     Stat hr, spo2, bt, rt, o2, aqi;
 
-    // Copy the totals and reset them while holding the key
+    // Copy and reset the statistics while protecting shared data.
     xSemaphoreTake(dataMutex, portMAX_DELAY);
     hr = hrStat;
     spo2 = spo2Stat;
@@ -593,8 +591,7 @@ void publishSummary()
     Serial.printf("Summary medical: %s\nSummary facility: %s\n", med, fac);
 }
 
-// Sends the readings saved while offline, oldest first. A reading is removed
-// from the buffer only after it was sent, so nothing is lost if the link drops again.
+// Send saved readings in order. Remove each one only after a successful publish.
 int syncBacklog()
 {
     Snapshot s;
@@ -626,7 +623,7 @@ int syncBacklog()
     return sent;
 }
 
-// Runs whenever a message arrives from the dashboard
+// Handle commands received from the dashboard.
 void onMessage(char *topic, byte *payload, unsigned int length)
 {
     char text[16] = {0};
@@ -691,9 +688,9 @@ void subscribeAll()
     mqtt.subscribe("aashi001/hms/rate/auto");
 }
 
-// Watches Wi-Fi, the broker and memory every 100 ms, keeps connState up to date,
-// retries with growing waits, and every 5 seconds either publishes (online)
-// or saves the readings to the buffer (not online).
+// Check Wi-Fi, MQTT and free memory, and update the connection status.
+// Retry failed connections with longer waits. Every five seconds, publish data
+// when online or save a snapshot while offline.
 void mqttTask(void *pv)
 {
     esp_task_wdt_add(NULL);
@@ -715,7 +712,7 @@ void mqttTask(void *pv)
     {
         esp_task_wdt_reset();
 
-        // Apply the simulated failures from the push buttons
+        // Apply any failures selected with the buttons.
         if (simWifiDown && WiFi.status() == WL_CONNECTED)
             WiFi.disconnect();
         if (simMqttDown && mqtt.connected())
@@ -728,7 +725,7 @@ void mqttTask(void *pv)
             nextTry = millis();
         }
 
-        // 1. Find out what is wrong, if anything
+        // Check which connection or system issue is present.
         bool wifiUp = (WiFi.status() == WL_CONNECTED);
         bool mqttUp = wifiUp && mqtt.connected();
 
@@ -740,7 +737,7 @@ void mqttTask(void *pv)
         else if (ESP.getFreeHeap() < LOW_HEAP_BYTES)
             fail = FAIL_MEMORY;
 
-        // 2. Choose the state
+        // Update the system status.
         if (fail == FAIL_NONE)
         {
             connState = STATE_ONLINE;
@@ -765,7 +762,7 @@ void mqttTask(void *pv)
             lastState = connState;
         }
 
-        // 3. Try to reconnect, waiting longer after each failed attempt (5, 10, 20, 40, 60 s)
+        // Retry with increasing delays, up to the configured maximum.
         if (wifiUp && !wasWifiUp)
             nextTry = millis(); // Wi-Fi just came back: try the broker now
         wasWifiUp = wifiUp;
@@ -798,11 +795,11 @@ void mqttTask(void *pv)
             retrySeconds = min(retrySeconds * 2, (int)RETRY_MAX_S);
         }
 
-        // 4. Listen for dashboard messages
+        // Process incoming dashboard commands.
         if (mqtt.connected())
             mqtt.loop();
 
-        // 5. Every 5 seconds: publish, or save to the buffer
+        // Publish current data or save it for later.
         tick++;
         if (tick >= 50)
         {
@@ -871,7 +868,7 @@ void mqttTask(void *pv)
             }
             else
             {
-                // No connection: keep the readings instead of losing them
+                // Save a snapshot while the connection is unavailable.
                 Snapshot s = {millis() / 1000, copy.hr, copy.spo2, copy.bodyTemp, copy.sys,
                               copy.dia, copy.roomTemp, copy.aqi, copy.o2};
                 if (uxQueueSpacesAvailable(offlineQueue) == 0)
@@ -890,8 +887,8 @@ void mqttTask(void *pv)
     }
 }
 
-// Takes readings from the queue, updates the shared values and redraws the OLED.
-// It redraws 5 times a second so the dose and bed changes show up quickly.
+// Update the latest readings and refresh the OLED display.
+// Refresh five times per second so control changes appear quickly.
 void displayTask(void *pv)
 {
     Reading r;
@@ -930,13 +927,13 @@ void displayTask(void *pv)
         copy = latest;
         xSemaphoreGive(dataMutex);
 
-        // Wake the alert task if heart rate or SpO2 is outside its limit
+        // Trigger the alert task if heart rate or SpO2 is outside its demo limit.
         if (gotReading && r.source == 'V' && (copy.hr > HR_MAX || copy.spo2 < SPO2_MIN))
         {
             xSemaphoreGive(alertSem);
         }
 
-        // 8 lines is all the screen can hold. The first line shows the connection state.
+        // Show the connection state and latest readings on the OLED.
         oled.clearDisplay();
         oled.setCursor(0, 0);
         if (connState == STATE_OFFLINE)
@@ -968,7 +965,7 @@ void setup()
 {
     Serial.begin(115200);
 
-    // Watchdog: restart the chip if a registered task is silent for 20 seconds
+    // Restart the ESP32 if a registered task stops responding for 20 seconds.
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     esp_task_wdt_config_t wdt_cfg = {
         .timeout_ms = 20000,
