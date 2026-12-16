@@ -15,3 +15,6 @@ Problems during construction and test with solutions.
 | 9 | Failure buttons were ‘ON’ by default. | Connective wiring pulled buttons’ internal contacts to GND. | Connected other pin of the buttons to GND. |
 | 10 | Decimal value was outputted by the bed angle slider. | Slider step set to 0.9. | Changed the slider step to 1. |
 | 11 | Reading was removed from buffer. | System was offline for more than 5 minutes. | As documented in limitations. |
+| 12 | Dose alarm (red LED and buzzer) did not start when a dose above 80 mg/hr was requested. | The dose was held at 80 until Confirm was pressed, and the critical level was based only on the current dose, so it never went above 80 while waiting. | Changed the check in doseTask to `currentDose > DOSE_CRITICAL \|\| waitingConfirm`, so the alarm starts as soon as a dose above 80 is requested. Tested in Wokwi. |
+| 13 | README described the dose alarm as starting at exactly 80 mg/hr. | The wording did not match the code, where Critical is above 80 and the dose is held at 80 until confirmed. | Rewrote the Task 3 section of the README to match the actual behaviour. |
+| 14 | Watchdog behaviour could not be shown during normal runs. | The vitals task never hangs on its own. | Added the SIMULATE_HANG switch, set it to 1 to force a hang, confirmed the ESP32 reset after about 20 s, then set it back to 0. |
