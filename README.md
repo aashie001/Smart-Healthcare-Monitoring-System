@@ -20,9 +20,12 @@ Task 2 - Multiple Dashboards
 - Warnings are sent on a separate MQTT topic and the average, minimum and maximum of the last minute readings are periodically sent.
 
 Task 3 - Dose of Medication
+
 - OLED displays medicine dose between 0 to 100 mg/hr.
-- The user can adjust medicine dose. Every step increases the dose by a small amount each second.
-- Once the requested dose is above 80, the ESP32 waits for the user to press Confirm. After that the dose goes   above 80, a red LED blinks and the buzzer sounds.
+- Dose can be set from the dashboard slider. Increases are rate-limited to 10 mg/hr per second; decreases apply immediately.
+- Safety levels: Normal (up to 60), Warning (above 60), Critical (above 80).
+- If the requested dose is above 80, the red LED blinks fast and the buzzer sounds right away, and the OLED shows CONFIRM NEEDED. The dose is held at 80 until the doctor confirms.
+- After confirmation the dose rises to the requested value and the alarm continues until the dose is lowered to 80 or below.
 - This is a demonstration of how a patient care unit operates; please do not build this circuit.
 
 Task 4 - Bed Angle
