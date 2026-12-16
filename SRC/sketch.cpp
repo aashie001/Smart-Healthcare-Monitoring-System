@@ -368,7 +368,7 @@ void doseTask(void *pv)
             }
         }
 
-        if (currentDose > DOSE_CRITICAL)
+         if (currentDose > DOSE_CRITICAL || waitingConfirm)
             doseLevel = 2;
         else if (currentDose > DOSE_WARNING)
             doseLevel = 1;
